@@ -302,11 +302,11 @@ They run in this order. The first thing that fails is the answer, as
     bad request shape
 
 **2. The kind, then that kind's shape and ids: check (d).** The kind is
-read from `payload.transactionType` or from `payload.type` (the 16 kinds,
+read from `payload.transactionType` or from `payload.type` (the 17 kinds,
 below). A field counts as present when the payload has it as its own key,
 whatever its value. A payload with both is refused, so that one request
 can never be read as two kinds. A `breakGlassTransfer` and a
-`breakGlassCancel` are not among the 16 and get the last two reasons.
+`breakGlassCancel` are not among the 17 and get the last two reasons.
 
     payload has neither transactionType nor type
     payload has both transactionType and type
@@ -350,6 +350,23 @@ be strings, and before the `transactionId` line:
     payload.accountIdTo is not the fund
     payload.stakeFor must be one of daoVote, moderator, attestor, guardian, validator, masterPod
 
+A `paymentToFund`, a payment to the fund that is no stake. Its payload
+has the fields of a `transferToFund`, with `paymentFor` in the place of
+`stakeFor`: a short word that says what the payment is for, 1 to 32
+characters out of `a` to `z`, `A` to `Z` and `0` to `9`, the first a
+letter (`/^[A-Za-z][A-Za-z0-9]{0,31}$/`). The lines are those of a
+transfer and two more. `paymentFor` has no `must be a string` line: the
+first line below is also the answer when it is missing or is not a
+string, and it comes after the six `must be a string` lines and before
+the digest lines. The second line comes after the amount line and before
+the `transactionId` line, where a `transferToFund` has it too. This
+server keeps no list of the words, as the validators keep none: the
+masterpod knows what a payment may be for, and the validator that
+receives the payment asks it.
+
+    payload.paymentFor must be 1 to 32 letters and digits, the first a letter
+    payload.accountIdTo is not the fund
+
 A `fundProposal`. `<field>` is `accountId`, `guardianId`, `createdAt` or
 `transactionId`; `<i>` is a payout's place in `payouts`, from 0.
 
@@ -387,8 +404,9 @@ The fund's account id is the SHA-256 of `anosFund`,
 
 Not copied, because it needs a database, a clock or a peer: that an
 account exists, its type, its balance, the previous transaction, the
-receiver, a date's distance from now, a stake, an appointment, a held
-row. The validators check those.
+receiver, a date's distance from now, a stake, an appointment, the
+masterpod's answer about a payment to the fund, a held row. The
+validators check those.
 
 **3. The creation.** For an `accountCreation` it is the transaction
 itself. For every other kind, `creation.payload.publicKeys` must hold
@@ -495,9 +513,9 @@ this server's pairs sign for their own account, by sending a creation
 that names another of its pairs. That gains nothing: the validators
 verify against the pair the account's own creation named, and refuse it.
 
-## The 16 kinds
+## The 17 kinds
 
-Eight are told apart by `payload.transactionType` and eight by
+Nine are told apart by `payload.transactionType` and eight by
 `payload.type`. The signer is not always the account in `accountId`.
 
 | Kind | Told apart by | The signer's account id is |
@@ -505,6 +523,7 @@ Eight are told apart by `payload.transactionType` and eight by
 | `accountCreation` | `payload.transactionType` | `payload.accountId`; the six browser keys sign |
 | `anosTransfer`, `guardedAnosTransfer`, `vaultAnosTransfer`, `assistedAnosTransfer`, `escrowTransfer` | `payload.transactionType` | `payload.accountId` |
 | `transferToFund` | `payload.transactionType` | `payload.accountId` |
+| `paymentToFund` | `payload.transactionType` | `payload.accountId` |
 | `fundProposal` | `payload.transactionType` | `payload.guardianId` (`accountId` is the fund) |
 | `attestation` | `payload.type` | `payload.attestorId` |
 | `assistedTransferCancel` | `payload.type` | `payload.accountId` |
@@ -620,7 +639,7 @@ kms unavailable: pair <number>: <what went wrong>
 masterpod unavailable: <what went wrong>
 ```
 
-`<kind>` is one of the 16 names and `<signer>` the signer's account id
+`<kind>` is one of the 17 names and `<signer>` the signer's account id
 in hex, as the server decoded it, so no line carries text the sender
 chose. No payload, no signature and no passkey answer is logged. A body
 that is not JSON is answered `400` and not logged.
@@ -637,9 +656,9 @@ src/
   kms.js                 the one call to Google Cloud KMS
   masterpod.js           the one call to the masterpod: /check-signing-passkey
   sign.js                signRequest(body, pairs, checkPasskey): the checks in order, then the two signatures
-  checks/kinds.js        the 16 kinds, their families and signer fields, kindOf
+  checks/kinds.js        the 17 kinds, their families and signer fields, kindOf
   checks/creation.js     the shape and ids of a creation (copied from anossoftware)
-  checks/transfers.js    the shape and ids of a transfer, a transferToFund, a fundProposal (copied from anossoftware)
+  checks/transfers.js    the shape and ids of a transfer, a transferToFund, a paymentToFund, a fundProposal (copied from anossoftware)
   checks/follow-ups.js   the shape and ids of a follow-up (copied from anossoftware)
   crypto/canonical.js    RFC 8785 canonical JSON (copy of anossoftware's)
   crypto/signatures.js   P-256 and ML-DSA-87 (anossoftware's, with the ML-DSA-87 sign added)

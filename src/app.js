@@ -13,7 +13,7 @@ import { signRequest } from './sign.js';
  * this server. JSON limit 1 MB: a creation is about 60 KB.
  *
  * One line is logged per signature and one per refusal. The kind is one of
- * the 16 names of checks/kinds.js and the signer is hex this server made,
+ * the 17 names of checks/kinds.js and the signer is hex this server made,
  * so no line carries text the sender chose; no payload, no signature and
  * no passkey answer is ever logged.
  */

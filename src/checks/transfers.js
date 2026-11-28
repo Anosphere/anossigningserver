@@ -2,7 +2,7 @@ import { canonicalHash } from '../crypto/canonical.js';
 import { decodeDigest, digestMatches } from '../crypto/hash.js';
 
 /**
- * The shape and ids of the seven transactions a wallet sends besides a
+ * The shape and ids of the eight transactions a wallet sends besides a
  * creation: the validators' checks that need no database, copied with
  * their reasons from anossoftware.
  *
@@ -16,6 +16,15 @@ import { decodeDigest, digestMatches } from '../crypto/hash.js';
  *     and checks 1, 1b and 4 of checkTransferToFundSignaturesAndIds. The
  *     same, and accountIdTo is the fund and stakeFor one of the six
  *     purposes.
+ *   - A paymentToFund, a payment to the fund that is no stake:
+ *     src/fund/fund.service.js, checkPaymentToFundShape and checks 1, 1b
+ *     and 4 of checkPaymentToFundSignaturesAndIds. The ids, the amount,
+ *     the fund as accountIdTo and transactionId as for a transferToFund,
+ *     and no purpose. Its own field, paymentFor, is checked with the
+ *     shape, before the ids: a short word, 1 to 32 letters and digits, the
+ *     first a letter. This server keeps no list of the words, as the
+ *     validators keep none; the masterpod knows what a payment may be for,
+ *     and the validator that receives the payment asks it.
  *   - A fundProposal: src/fund/fund.service.js, checkProposalShape and
  *     checks 1, 4 and 5a of checkFundProposalSignaturesAndIds. accountId is
  *     the fund, guardianId is a digest, transactionId, and each payout's
@@ -29,7 +38,8 @@ import { decodeDigest, digestMatches } from '../crypto/hash.js';
  * Not copied, because it needs a database, a clock or a peer: that the
  * account exists, its type, its balance, the previous transaction, the
  * receiver, how far createdAt is from now, the stake's minimum, an
- * appointment, a held row.
+ * appointment, the masterpod's answer about a payment to the fund, a held
+ * row.
  */
 
 /** The largest value a BIGINT column holds. */
@@ -47,6 +57,9 @@ const FUND_ACCOUNT_ID = decodeDigest('b8f8da9cc80161e0705943de93dedfe850f0cab74b
 
 /** The six purposes an account may stake for, in the order of anossoftware's src/stakes/stake-purposes.js. */
 const PURPOSE_NAMES = Object.freeze(['daoVote', 'moderator', 'attestor', 'guardian', 'validator', 'masterPod']);
+
+/** How payload.paymentFor of a paymentToFund must look, the validators' rule (anossoftware's src/fund/fund.service.js): a short word, 1 to 32 letters and digits, the first a letter. */
+const PAYMENT_FOR = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 
 /** True for a plain JSON object: not null, not an array. */
 function isObject(value) {
@@ -85,6 +98,25 @@ export function transferToFundCheck({ payload }) {
   if (!PURPOSE_NAMES.includes(payload.stakeFor)) {
     return `payload.stakeFor must be one of ${PURPOSE_NAMES.join(', ')}`;
   }
+
+  // 4. transactionId: the hash of the payload without itself.
+  return badTransactionId(payload);
+}
+
+/** A paymentToFund. Returns null when its shape and ids are right, else the validators' reason. */
+export function paymentToFundCheck({ payload }) {
+  const problem = checkPaymentToFundShape(payload);
+  if (problem) return problem;
+
+  // 1. Ids and amount.
+  if (!decodeDigest(payload.accountId)) return 'payload.accountId is not a SHA-256 digest';
+  const accountIdTo = decodeDigest(payload.accountIdTo);
+  if (!accountIdTo) return 'payload.accountIdTo is not a SHA-256 digest';
+  if (!decodeDigest(payload.previousTransactionId)) return 'payload.previousTransactionId is not a SHA-256 digest';
+  if (parseAmount(payload.amount) === null) return `payload.amount ${AMOUNT_RULE}`;
+
+  // 1b. The fund.
+  if (!accountIdTo.equals(FUND_ACCOUNT_ID)) return 'payload.accountIdTo is not the fund';
 
   // 4. transactionId: the hash of the payload without itself.
   return badTransactionId(payload);
@@ -159,6 +191,20 @@ function checkTransferToFundShape(payload) {
   if (typeof payload.accountIdTo !== 'string') return 'payload.accountIdTo must be a string';
   if (typeof payload.createdAt !== 'string') return 'payload.createdAt must be a string';
   if (typeof payload.stakeFor !== 'string') return 'payload.stakeFor must be a string';
+  return null;
+}
+
+/** Returns a description of the first structural problem with a paymentToFund, or null. The form of paymentFor is part of the shape. */
+function checkPaymentToFundShape(payload) {
+  if (typeof payload.accountId !== 'string') return 'payload.accountId must be a string';
+  if (typeof payload.transactionId !== 'string') return 'payload.transactionId must be a string';
+  if (typeof payload.previousTransactionId !== 'string') return 'payload.previousTransactionId must be a string';
+  if (typeof payload.amount !== 'string') return 'payload.amount must be a string';
+  if (typeof payload.accountIdTo !== 'string') return 'payload.accountIdTo must be a string';
+  if (typeof payload.createdAt !== 'string') return 'payload.createdAt must be a string';
+  if (typeof payload.paymentFor !== 'string' || !PAYMENT_FOR.test(payload.paymentFor)) {
+    return 'payload.paymentFor must be 1 to 32 letters and digits, the first a letter';
+  }
   return null;
 }
 
