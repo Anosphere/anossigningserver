@@ -1,6 +1,6 @@
 /**
- * The 16 kinds of thing the wallet has this server sign, and which field of
- * a payload names its signer. Eight are transactions, told apart by
+ * The 17 kinds of thing the wallet has this server sign, and which field of
+ * a payload names its signer. Nine are transactions, told apart by
  * payload.transactionType; eight are follow-ups, told apart by
  * payload.type. A validator route reads the kind from the same field, so a
  * payload has one kind and one signer for the validators too.
@@ -17,10 +17,11 @@
  * refuses a wallet pair's signature beside it.
  */
 
-/** The five families. */
+/** The six families. */
 export const CREATION = 'creation';
 export const TRANSFER = 'transfer';
 export const TRANSFER_TO_FUND = 'transferToFund';
+export const PAYMENT_TO_FUND = 'paymentToFund';
 export const FUND_PROPOSAL = 'fundProposal';
 export const FOLLOW_UP = 'followUp';
 
@@ -28,7 +29,7 @@ const kind = (name, family, signerField) => Object.freeze({ name, family, signer
 
 const byName = (kinds) => new Map(kinds.map((entry) => [entry.name, entry]));
 
-/** The eight kinds told apart by payload.transactionType. */
+/** The nine kinds told apart by payload.transactionType. */
 const BY_TRANSACTION_TYPE = byName([
   kind('accountCreation', CREATION, 'accountId'),
   kind('anosTransfer', TRANSFER, 'accountId'),
@@ -37,6 +38,7 @@ const BY_TRANSACTION_TYPE = byName([
   kind('assistedAnosTransfer', TRANSFER, 'accountId'),
   kind('escrowTransfer', TRANSFER, 'accountId'),
   kind('transferToFund', TRANSFER_TO_FUND, 'accountId'),
+  kind('paymentToFund', PAYMENT_TO_FUND, 'accountId'),
   kind('fundProposal', FUND_PROPOSAL, 'guardianId'),
 ]);
 

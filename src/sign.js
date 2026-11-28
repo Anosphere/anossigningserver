@@ -1,7 +1,7 @@
 import { ACCOUNT_KEYS, BROWSER_KEYS, creationCheck } from './checks/creation.js';
 import { followUpCheck } from './checks/follow-ups.js';
-import { CREATION, FOLLOW_UP, FUND_PROPOSAL, TRANSFER, TRANSFER_TO_FUND, kindOf } from './checks/kinds.js';
-import { fundProposalCheck, transferCheck, transferToFundCheck } from './checks/transfers.js';
+import { CREATION, FOLLOW_UP, FUND_PROPOSAL, PAYMENT_TO_FUND, TRANSFER, TRANSFER_TO_FUND, kindOf } from './checks/kinds.js';
+import { fundProposalCheck, paymentToFundCheck, transferCheck, transferToFundCheck } from './checks/transfers.js';
 import { canonicalize } from './crypto/canonical.js';
 import { decodeDigest, digestMatches, sha256 } from './crypto/hash.js';
 import { decodePublicKey, decodeSignature, verifySignature } from './crypto/signatures.js';
@@ -52,6 +52,7 @@ const SHAPE_AND_IDS = Object.freeze({
   [CREATION]: creationCheck,
   [TRANSFER]: transferCheck,
   [TRANSFER_TO_FUND]: transferToFundCheck,
+  [PAYMENT_TO_FUND]: paymentToFundCheck,
   [FUND_PROPOSAL]: fundProposalCheck,
   [FOLLOW_UP]: followUpCheck,
 });
